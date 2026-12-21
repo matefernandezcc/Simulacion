@@ -1,0 +1,133 @@
+# 05 - PATRONES DELTA T CONSTANTE
+
+> Orden de los 5 pasos en CADA vuelta es INAMOVIBLE
+> ("mirada hacia atras").
+
+---
+
+## 1. ESQUELETO FIJO DE TODA SIMULACION DT
+
+1. **C.I.** + Ingreso variables de Control (`TP, SR`, etc.)
+2. **Avanzar reloj:** `T = T + DT` (usualmente `T = T + 1`)
+3. **Eventos COMPROMETIDOS en DT ANTERIORES**
+   (consultar TEF, ej: `T == FLL`?)
+4. **Eventos PROPIOS del DT actual**
+   (generar datos fdp del periodo, actualizar estado,
+   acumular costos/ganancias del periodo)
+5. **Eventos COMPROMETIDOS para DT FUTUROS**
+   (si cumple condicion, actualizar TEF, ej: emitir pedido)
+6. **Control de fin:** `T < TF`? -> SI vuelve a 2;
+   NO calcula resultados, imprime `Control + Resultados` y FIN.
+
+---
+
+## 2. STOCK CASO A: VENTAS PERDIDAS (CVP)
+
+- **Datos:** `VD, DE` | **Control:** `TP, SR`
+- **Estado:** `ST` | **TEF:** `FLL`
+- **C.I.:** `T=0, ST=TP, FLL=0` (o `HV`), `CAL=CEP=CVP=0`
+
+### Flujo por vuelta (`DT = 1 dia`):
+1. `T = T + 1`
+2. `T == FLL`? -> SI: `ST = ST + TP` (si usas HV: `FLL = HV`)
+3. Generar `VD`
+4. `ST >= VD`?
+   - **SI:** `ST = ST - VD`, `CAL = CAL + ST * c_alm`
+   - **NO:** `CVP = CVP + (VD - ST) * c_vp`, `ST = 0`
+5. `ST <= SR` y `FLL <= T` (o `FLL == HV`)?
+   - **SI:** generar `DE`, `FLL = T + DE`, `CEP = CEP + c_ped`
+6. `T < TF`? -> SI vuelve a 1; NO:
+   `CTm = (CAL + CEP + CVP) / (T / 30)`
+   Imprimir `TP, SR, CTm`.
+
+---
+
+## 3. STOCK CASO B: VENTAS ATRASADAS (CVA)
+
+Mismo esqueleto, cambian SOLO 3 cosas:
+- Agregar acumulador `VAC = 0` en C.I. (Ventas Atrasadas
+  Acumuladas pendientes de entrega).
+- En **Llegada (`T == FLL`)**:
+  `ST = ST + TP - VAC`
+  `VAC = 0`
+- En **Faltante (`ST < VD`)**:
+  - `VA = VD - ST`
+  - `VAC = VAC + VA`
+  - `ST = 0`
+  - `CVA = CVA + VA * (FLL - T) * c_va`
+  *(OJO: para que `FLL - T` sea valido, verificar
+  que ya haya un pedido en camino; si no hay, emitir
+  el pedido antes de calcular `ATR = FLL - T`!)*
+
+---
+
+## 4. STOCK CASO C: MIXTO (CVP + CVA SEGUN ATRASO)
+
+Cuando en falta de stock el cliente decide esperar o
+irse segun `ATR = FLL - T` (ej. Ej. 13C):
+- `VNE = VD - ST` (ventas no entregadas)
+- `ATR = FLL - T`
+- Segun tabla del enunciado (ej.):
+  - `ATR <= 2`: `VA = VNE`, `VP = 0`
+  - `ATR 3..5`: `VA = VNE*0.6`, `VP = VNE*0.4`
+  - `ATR 6..8`: `VA = VNE*0.2`, `VP = VNE*0.8`
+  - `ATR >= 9`: `VA = 0`, `VP = VNE`
+- `VAC = VAC + VA`
+- `VPC = VPC + VP` (si hay perturbaciones!)
+- `CVA = CVA + VA * ATR * c_va`
+- `CVP = CVP + VP * c_vp`
+- `ST = 0`
+
+---
+
+## 5. STOCK HIBRIDO (EJ. 14: IA EN MIN + COSTOS POR DIA)
+
+- Metodologia: **DT = 1 DIA** (porque `CAL` y `CVA` son
+  por dia -> paso 2 de determinacion!).
+- En vez de generar `VD` con 1 fdp, se llama a una
+  **Subrutina `VD` (EaE interna de la jornada de 8 hs)**:
+  - `T1 = 0`, `VD = 0`, `TPLL = 0`
+  - Ciclo mientras `T1 < 8 * 60`:
+    - `T1 = TPLL`
+    - Generar `IA`, `TPLL = T1 + IA`
+    - Generar `CANT`, `VD = VD + CANT`
+  - Retornar `VD` al diagrama DT diario!
+
+---
+
+## 6. PERTURBACIONES EXTERNAS (N CICLOS DE INERCIA)
+
+> OJO: Cambia la Variable de Control!
+> Ya NO es `TP` fijo -> ahora es `SMR` y `SR`!
+
+- **Control:** `SMR` (Stock Maximo de Referencia), `SR`
+- **C.I.:** `SA1 = SA2 = ... = SAN = 0`, `VAC = VPC = 0`
+- Al llegar el pedido (`T == FLL`), ANTES de sumar `TP`:
+  1. Desplazar ventana (ej. `N = 3`):
+     `SA3 = SA2`
+     `SA2 = SA1`
+     `SA1 = ST - VAC - VPC`
+  2. Calcular tamanio dinamico:
+     `TP = SMR - (SA1 + SA2 + SA3) / 3`
+  3. Actualizar stock y limpiar acumuladores:
+     `ST = ST + TP - VAC`
+     `VAC = 0`, `VPC = 0`
+
+---
+
+## 7. MODELOS DE GANANCIA DIARIA (SIN TEF)
+
+Ejemplos de parcial: diarios, medialunas, pan, represa.
+- Eventos Comprometidos Anteriores: `---`
+- Eventos Comprometidos Futuros: `---`
+- `TEF`: `---`
+- Flujo super corto:
+  1. `T = T + 1`
+  2. Generar demanda/flujo del dia (fdp)
+  3. Comparar oferta `Q` (Control) vs demanda `D`:
+     - Si `Q >= D`: venta `D`, sobrante `Q - D` (costo o
+       venta a precio reducido)
+     - Si `Q < D`: venta `Q`, faltante `D - Q` (costo
+       de venta perdida o penalizacion)
+  4. Acumular `GAN = GAN + Ingreso - Egreso`
+  5. Final: `GAN_prom = GAN / T` (o mensual `GAN/(T/30)`).

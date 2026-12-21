@@ -1,0 +1,105 @@
+# 06 - SIMULACION DINAMICA (STELLA / SED)
+
+> Punto mas facil de asegurar en el final.
+> Solo entran Diagrama de Bloques y SED.
+
+---
+
+## 1. TRADUCTOR MECANICO: SED <-> BLOQUES
+
+- `X(t) = X(t-dt) + (In-Out)*dt` + `INIT X = ...`
+  -> **Rectangulo** (Almacenamiento / Stock)
+- Listado bajo `INFLOWS:`
+  -> **Flecha gruesa + valvula ENTRANDO** a `X`
+- Listado bajo `OUTFLOWS:`
+  -> **Flecha gruesa + valvula SALIENDO** de `X`
+- Ecuacion suelta `Y = ...` (cte, fdp, aux, rdo)
+  -> **Circulo** (Convertidor / Funcion / Aux)
+- Nube en extremo libre de flujo
+  -> Fuente / sumidero externo
+
+### Regla infalible para los CONECTORES (flechas finas):
+Mira la formula de CADA flujo y CADA circulo:
+- Por **CADA variable que aparece a la DERECHA del `=`**
+  (EXCEPTO `TIME` y `RANDOM`), dibuja una **flecha fina**
+  desde esa variable hacia la que estas definiendo!
+- Nunca apuntar una flecha fina HACIA un Rectangulo
+  (al Stock solo entran/salen flechas gruesas de flujo!).
+- Del Rectangulo SI salen flechas finas hacia flujos
+  o circulos que lean su valor actual.
+
+---
+
+## 2. LOS 4 PATRONES DE STOCK "TRUCO" EN STELLA
+
+### Patron 1: CONTADOR (ej. dias bajo nivel inicial)
+- `CONT(t) = CONT(t - dt) + (SUMO_C) * dt`
+- `INIT CONT = 0`
+- `INFLOWS: SUMO_C = IF (condicion) THEN 1 ELSE 0`
+- Porcentaje resultado (circulo): `PORC = CONT*100/TIME`
+
+### Patron 2: ACUMULADOR DE COSTOS / VOLUMEN
+- `COSTO_ALM(t) = COSTO_ALM(t - dt) + (SUMO_ALM) * dt`
+- `INIT COSTO_ALM = 0`
+- `INFLOWS: SUMO_ALM = STOCK * 5`
+
+### Patron 3: MAXIMO HISTORICO (Parcial A)
+> TRAMPA: Se suma la DIFERENCIA `X - MAXV`, NO `X`!
+- `MAXV(t) = MAXV(t - dt) + (ACT_MAX) * dt`
+- `INIT MAXV = 0`
+- `INFLOWS: ACT_MAX = IF (X > MAXV) THEN (X - MAXV) ELSE 0`
+- Conectores: `X -> ACT_MAX` y `MAXV -> ACT_MAX`
+
+### Patron 4: MINIMO HISTORICO (Parcial C)
+> TRAMPA: `INIT` debe ser un valor MUY GRANDE!
+- `MINV(t) = MINV(t - dt) + (ACT_MIN) * dt`
+- `INIT MINV = 9999999`
+- `INFLOWS: ACT_MIN = IF (X < MINV) THEN (X - MINV) ELSE 0`
+- Si `X < MINV`, `X - MINV` es negativo y baja el stock
+  hasta quedar exactamente en `X`!
+
+---
+
+## 3. COSTO DE FUNCIONAMIENTO (NO CAER EN TRAMPA)
+
+Si ya tenes stocks `CostoAlm` y `CostoEmitir`:
+- **BIEN (Opcion 2 - Circulo directo):**
+  `CFmensual = (CostoAlm + CostoEmitir) / (TIME / 30)`
+- **CUIDADO (Opcion 1 - Stock `CF`):**
+  Si creas un stock `CF` con flujo `SumoCostos`,
+  el flujo debe ser `CostoAlm + CostoEmitir - CF`
+  (si no restas `CF`, acumulas el acumulado cada dia!).
+  **Recomendacion:** usar SIEMPRE el circulo directo!
+
+---
+
+## 4. COMO PROPONER UN RESULTADO NUEVO (EXAMEN)
+
+En los parciales siempre piden: "Proponga un nuevo
+resultado, agreguelo al diagrama y escriba las ec."
+
+Elegi SIEMPRE una de estas 3 recetas seguras:
+1. **Porcentaje de dias/veces que ocurre X:**
+   - Agregar Stock `CANT_X` (`INIT=0`) + Inflow
+     `SUMO_X = IF (cond) THEN 1 ELSE 0`
+   - Agregar Circulo `PORC_X = CANT_X * 100 / TIME`
+   - Flechas: variables de `cond` -> `SUMO_X`, y
+     `CANT_X` -> `PORC_X`.
+2. **Maximo (o Minimo) del Stock principal:**
+   - Usar Patron 3 (o Patron 4) exacto de arriba!
+3. **Promedio diario de una variable (ej. stock medio):**
+   - Stock `ACUM_ST` (`INIT=0`), Inflow `S_ST = STOCK`
+   - Circulo `PROM_ST = ACUM_ST / TIME`.
+
+---
+
+## 5. LEER FDP DENTRO DE ECUACIONES STELLA
+
+Ejemplo real (Parcial B):
+`RIO = (54 * RANDOM(0,1) - 27)^(1/3) + 3`
+- Esa es `X = F^-1(R)`!
+- Para reconstruir `f(x)` al redactar el enunciado:
+  1. Despejar `R = ((x - 3)^3 + 27) / 54 = F(x)`
+  2. Derivar `F'(x) = 3*(x - 3)^2 / 54 = (x - 3)^2 / 18`
+  3. Limites: `R = 0 -> x = 0`, `R = 1 -> x = 6`!
+  *(Podes derivar directo en KhiCAS: `diff(((x-3)^3+27)/54, x)`!)*

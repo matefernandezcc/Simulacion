@@ -1,0 +1,185 @@
+# 01 - METODOS DE CALCULO Y FORMULAS
+
+> Guia rapida de todas las formulas de
+> resultados (UTN FRBA - Simulacion).
+
+---
+
+## 1. EaE CLASICO - PERMANENCIA (PPS)
+
+### Metodo A: Diferencia (SOLO CON VACIAMIENTO)
+Requiere vaciar el sistema al final:
+cuando `T >= TF` hacer `TPLL = HV` hasta `NS = 0`.
+- En LLEGADA (si entra): `STLL = STLL + T` y `NT = NT + 1`
+- En SALIDA: `STS = STS + T`
+- Final:
+  `PPS = (STS - STLL) / NT`
+
+> TRAMPA: Si NO vacias el sistema,
+> `STS - STLL` da NEGATIVO o BASURA!
+
+### Metodo B: Areas (CON O SIN VACIAMIENTO)
+Funciona SIEMPRE (es el mas seguro).
+- En CADA evento, ANTES de actualizar `T` y `NS`:
+  - Rama Llegada: `SPS = SPS + (TPLL - T) * NS`
+  - Rama Salida:  `SPS = SPS + (TPS - T) * NS`
+  - (Con N puestos usar `TPS(i)` menor)
+- En LLEGADA (si entra): `NT = NT + 1`
+- Final:
+  `PPS = SPS / NT`
+
+---
+
+## 2. EaE CLASICO - ESPERA EN COLA (PEC)
+
+### Opcion 1: Restando Tiempo de Atencion (STA)
+- Cada vez que generas un `TA`:
+  `STA = STA + TA`
+- Final (con `SPS` por areas):
+  `PEC = (SPS - STA) / NT`
+- Final (con vaciamiento `STS - STLL`):
+  `PEC = (STS - STLL - STA) / NT`
+
+> TRAMPA: Si NO hay vaciamiento y usas
+> `SPS - STA`, cuidado con el cliente que
+> quedo atendiendo en `TF` (su `TA` completo
+> se sumo en `STA` pero solo estuvo una
+> parte en `SPS`). Mejor usar Areas de cola!
+
+### Opcion 2: Areas de Cola (SIEMPRE VALIDA)
+En CADA evento, ANTES de cambiar `T` y `NS`:
+- 1 puesto: si `NS > 1`, `NC = NS - 1` (sino 0)
+- N puestos 1 cola: si `NS > N`, `NC = NS - N`
+- N puestos N colas: para cada cola `j`,
+  si `NS(j) > 1`, `NC(j) = NS(j) - 1`
+- Acumular:
+  `STE = STE + (Tprox - T) * NC`
+- Final:
+  `PEC = STE / NT`
+
+---
+
+## 3. EaE CLASICO - TIEMPO OCIOSO (PTO)
+
+### Forma Segura: Cuando TERMINA el ocio (ITO)
+SIEMPRE usar esta (sirve para 1 y N puestos,
+arrepentimiento, prioridades y mantenimiento):
+- C.I. (sistema vacio en `t=0`): `ITO = 0` (o `ITO(j) = 0`)
+- Al quedar LIBRE el puesto `i` (en SALIDA):
+  `ITO(i) = T` y `TPS(i) = HV`
+- Al OCUPARSE el puesto `x` (en LLEGADA):
+  `STO(x) = STO(x) + (T - ITO(x))`
+- Al finalizar (si el puesto quedo libre en `TF`,
+  es decir `TPS(i) == HV`):
+  `STO(i) = STO(i) + (T - ITO(i))`
+- Final:
+  `PTO(i) = (STO(i) * 100) / T`
+
+> TRAMPA: NO usar `STO = STO + (TPLL - T)`
+> ("cuando comienza"). Falla en N puestos,
+> arrepentimiento, prioridades y vaciamiento!
+
+---
+
+## 4. EaE - TIEMPO COMPROMETIDO (TC)
+
+Se usa cuando `TA` se conoce AL LLEGAR.
+NO existe evento SALIDA (`TEF = [TPLL]`).
+Para 1 puesto (para N puestos elegir `i` con
+menor `TC(i)` antes de comparar con `T`):
+
+1. Avanzar: `T = TPLL`, generar `IA`, `TPLL = T + IA`
+2. Generar `TA`
+3. Comparar `T >= TC`:
+   - **SI (`T >= TC`, puesto OCIOSO):**
+     - `STO = STO + (T - TC)`
+     - `TC = T + TA`
+   - **NO (`T < TC`, cliente ESPERA):**
+     - `STE = STE + (TC - T)`
+     - `TC = TC + TA`
+4. En AMBAS ramas (DESPUES de actualizar `TC`):
+   - `STP = STP + (TC - T)`
+   - `NT = NT + 1`
+5. Final:
+   - `PEC = STE / NT`
+   - `PPS = STP / NT`
+   - `PTO = (STO * 100) / T`
+   *(Si piden sobre tiempo real total de atencion
+   usar `TC` en vez de `T` si `TC > T`)*
+
+> OJO TC: En rama NO, `STE` se suma ANTES
+> de actualizar `TC`. En ambas ramas, `STP`
+> se suma DESPUES de actualizar `TC`!
+
+---
+
+## 5. PORCENTAJES TIPICOS EN EaE
+
+- Arrepentidos: `PARR = (ARR * 100) / NT`
+  (Verificar en enunciado si `NT` incluye
+  arrepentidos o solo atendidos!)
+- Clientes que esperaron > X min:
+  contar `CE = CE + 1` y `PEX = (CE * 100) / NT`
+- Promedio tiempo recorrido (Transporte):
+  `STR = STR + (TG - TA)`, `PTR = STR / CAM`
+
+---
+
+## 6. DELTA T CONSTANTE - COSTOS Y STOCK
+
+- Almacenamiento (por dia en DT):
+  `CAL = CAL + ST * c_alm`
+- Almacenamiento en **EaE Stock** (por area!):
+  `CAL = CAL + (Tprox - T) * ST * c_alm`
+- Emision de pedido (al emitir):
+  `CEP = CEP + c_ped`
+- Ventas Perdidas (si `ST < VD`):
+  `VP = VD - ST`
+  `CVP = CVP + VP * c_vp`
+  `ST = 0`
+- Ventas Atrasadas (si `ST < VD`):
+  `VA = VD - ST`
+  `ATR = FLL - T`
+  `CVA = CVA + VA * ATR * c_va`
+  `VAC = VAC + VA`
+  `ST = 0`
+  *(Al llegar pedido `T == FLL`: `ST = ST + TP - VAC`, `VAC = 0`)*
+- Costo Total (diario / mensual / anual):
+  - Diario:  `CTd = (CAL + CEP + CVP + CVA) / T`
+  - Mensual: `CTm = (CAL + CEP + CVP + CVA) / (T / 30)`
+  - Anual:   `CTa = (CAL + CEP + CVP + CVA) / (T / 365)`
+- Perturbaciones Externas (N ciclos inercia):
+  - `SA = ST - VAC - VPC` (al llegar pedido)
+  - `TP = SMR - (SA1 + SA2 + ... + SAN) / N`
+
+---
+
+## 7. FDP Y NUMEROS ALEATORIOS
+
+- Normalizacion: `Integral(a..b, f(x) dx) = 1`
+- Equiprobable `[a,b]`:
+  `f(x) = 1/(b-a)`, `F(x) = (x-a)/(b-a)`
+  `X = a + (b-a) * R`
+- Lineal `f(a):f(b) = wa:wb`:
+  `f(a) = 2*wa / ((wa+wb)*(b-a))`
+  `f(b) = 2*wb / ((wa+wb)*(b-a))`
+  Inversa completando cuadrados:
+  `x^2 + bx + c = (x + b/2)^2 - (b/2)^2 + c`
+- Cuadratica `a*(x-h)^2 + k`:
+  - `k = 0`: Inversa por sustitucion `u = x - h`
+  - `k != 0`: Rechazo!
+- Exponencial `f(x) = L * exp(-L*x)` (`x >= 0`):
+  `F(x) = 1 - exp(-L*x)`
+  `X = -(1/L) * ln(1 - R)`
+- Rechazo rectangulo `[a,b]`, altura `M = max f(x)`:
+  - `x1 = a + (b-a) * R1`
+  - `y1 = M * R2`
+  - Acepta si `y1 <= f(x1)` -> `X = x1`
+  - Eficiencia: `e = 1 / (M * (b - a))`
+- Rechazo envolvente `M(x) >= f(x)`:
+  - Eficiencia: `e = 1 / Integral(a..b, M(x) dx)`
+- Congruencial:
+  `X(i+1) = (a * X(i) + c) mod m`, `R(i) = X(i+1) / m`
+  (`c=0` multiplicativo, `a=1` aditivo, ambos mixto)
+- Cuadrados medios (`d` digitos par):
+  `X(i)^2` -> tomar `d` digitos centrales -> `R = X/10^d`

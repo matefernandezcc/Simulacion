@@ -1,0 +1,144 @@
+# 02 - ANALISIS PREVIO Y TRAMPAS DE FINAL
+
+> Reglas exactas de catedra (Alfiero/Milin/Quiroga)
+> para no perder puntos en tablas ni metodologia.
+
+---
+
+## 1. DETERMINAR METODOLOGIA (4 PASOS EN ORDEN)
+
+"La metodologia NO se elige, SE DETERMINA."
+Aplicar en orden estricto (el primero que define gana):
+
+1. **NATURALEZA DE LOS DATOS:**
+   - Datos en **DENSIDADES** (cant/dia, clientes/h,
+     litros/dia) -> **SI O SI DT CONSTANTE**.
+   - Datos en **INTERVALOS** (min entre llegadas `IA`,
+     tiempo de atencion `TA`) -> seguir al paso 2.
+2. **UNIDAD DE TIEMPO DE VALORES FIJOS / COSTOS:**
+   - NO se puede iterar por menos que la unidad de
+     un costo o fdp (NO se dividen costos ni fdp!).
+   - Ej: `IA` en minutos, pero `CAL` en $/u/DIA y
+     `CVA` en $/u/DIA -> **DT = 1 DIA** (con subrutina
+     EaE interna para sumar `VD` del dia, Ej. 14!).
+3. **OBJETIVOS / NIVEL DE DETALLE:**
+   - Si pide info a nivel evento (espera por cliente,
+     tiempo ocioso de puesto, cola) -> **SI O SI EaE**.
+4. **EFICIENCIA (MENOR CANTIDAD DE VUELTAS):**
+   - Si todo esta en minutos (Ej. 15: `IA`, `DE`, `CAL`
+     por minuto) y hay 4 eventos en 30 min:
+     DT=1 min da 30 vueltas, EaE da 4 -> **EaE**!
+   - Usar la otra metodologia esta MAL.
+
+### Eleccion del DT (cuando es DT Constante):
+- Primer candidato: unidad de las densidades.
+- Si hay 2 o mas unidades distintas (datos o costos):
+  elegir **SIEMPRE LA MAYOR** (si nada lo impide).
+
+---
+
+## 2. CANTIDAD DE SIMULACIONES
+
+> TRAMPA GIGANTE: NO es la cantidad de escenarios
+> de la variable de control!
+
+Definicion de catedra:
+Se determina por la **cantidad de f.d.p. validas
+para el mismo dato en distintos periodos largos**
+(donde cambian las decisiones a tomar).
+
+Ejemplos oficiales de clase:
+- `f(DE)` distinta cada cuatrimestre -> **3 sim.**
+- `f(DE)` distinta cada estacion -> **4 sim.**
+- `f(VD)` 1er semestre vs 2do semestre -> **2 sim.**
+- `f(VD)` temporada alta vs baja (meses) -> **2 sim.**
+- `f(VD)` lun-jue vs vie-dom -> **1 sim.**
+- `f(VD)` distinta en vacaciones de invierno -> **1 sim.**
+- `f(VD)` y `f(DE)` distinta en Cyber Monday -> **1 sim.**
+*(Periodos cortos se modelan dentro de 1 misma sim.)*
+
+---
+
+## 3. CLASIFICACION DE VARIABLES
+
+### EXOGENAS (entradas, no dependen del sistema):
+- **Datos (no controlables):** SOLO variables dadas
+  como **f.d.p.** (`IA`, `TA`, `VD`, `DE`, `CANT`, `VU`).
+  *NO poner costos fijos unitarios ni tasas fijas!*
+- **Control (controlables):** Lo que el decisor
+  varia para optimizar (`N`, `TP`, `SR`, `SMR`, `PM`,
+  `PORC`, `Q`, `M`). Si no hay decision -> "Implicita".
+
+### ENDOGENAS (se generan dentro del modelo):
+- **Estado:** Describen el sistema en el tiempo y
+  cambian con los eventos (`NS`, `NS(i)`, `TC`, `ST`,
+  `VOL_AGUA`).
+  *Relacion circular: todo evento modifica una var.
+  de estado y toda var. de estado la modifica algun
+  evento.*
+- **Resultado:** Metricas pedidas al final (`PPS`,
+  `PEC`, `PTO`, `CTm`, `PARR`, `Ganancia`).
+
+---
+
+## 4. TABLAS DE EVENTOS (TEI vs DT) Y TEF
+
+### En EaE -> TEI + TEF:
+- Columnas TEI: `EVENTO | EFNC | EFC | CONDICION`
+- La `CONDICION` SIEMPRE corresponde al `EFC`!
+- **TEF:** lista de tiempos futuros (`TPLL`, `TPS`,
+  `TPS(i)`, `FLL`, `TPM`...).
+- Si es **Tiempo Comprometido**:
+  `TEI`: solo `LLEGADA | LLEGADA | - | -`
+  `TEF`: solo `TPLL` (NO hay Salida!).
+
+### En DT Constante -> Clasificacion + TEF:
+- **Propios del DT:** ocurren solos a partir de datos
+  (`Ventas diarias`, `Lluvia`, `Caudal rio`).
+- **Comprometidos en DT anteriores:** ocurren por
+  algo decidido antes (`Llegada de pedido`).
+- **Comprometidos para DT futuros:** son los UNICOS
+  que modifican la TEF (`Emision de pedido`).
+- **REGLA DE ORO DT:**
+  - Si hay Comprometido Futuro <-> SIEMPRE hay
+    Comprometido Anterior <-> SIEMPRE hay var en TEF!
+  - Si NO hay eventos comprometidos (ej. diarios,
+    represa): ambos son `---` y `TEF = ---`!
+
+---
+
+## 5. TOP 12 TRAMPAS DE EXAMEN
+
+1. **Olvidar inicializar `TPS = HV` o `FLL = HV`**
+   en C.I. (si los pones en 0, salen eventos fantasma).
+2. **En DT Stock con `FLL<=T`**: si inicializas `FLL=0`
+   esta bien porque `T` arranca en `0` y sube a `1`
+   (`FLL<=T` permite emitir); si usas `HV`, chequear
+   `FLL == HV` y al llegar pedido poner `FLL = HV`!
+3. **Usar `PPS = (STS - STLL)/NT` SIN vaciamiento**:
+   ERROR GRAVE. O vacias (`TPLL=HV` hasta `NS=0`),
+   o usas metodo de AREAS (`SPS = SPS + (Tprox-T)*NS`).
+4. **Usar `STO = STO + (TPLL - T)`**: usar SIEMPRE
+   `ITO` (cuando termina el ocio).
+5. **Olvidar `ST = ST + TP - VAC`** en ventas atrasadas
+   (y resetear `VAC = 0` al llegar el pedido!).
+6. **Imprimir el escenario de control** al final:
+   siempre mostrar `CONTROL, RESULTADOS` (ej: `N, PTO(i)`
+   o `TP, SR, CTm`).
+7. **FDP cuadratica**: SIEMPRE llevar a forma canonica
+   `a*(x-h)^2 + k`. Si `k=0` -> Inversa cubica;
+   si `k!=0` -> Rechazo (NO inventar inversa!).
+8. **FDP partida**: SIEMPRE Rechazo por catedra, y en
+   el diagrama poner rombo para elegir `f1(x1)` o `f2(x1)`.
+9. **Condiciones iniciales especificas** ("comienza
+   vacio y llega el 1er cliente en t=0"):
+   `T = 0`, `NS = 0`, `TPLL = 0`, `TPS = HV`, `ITO = 0`.
+10. **En N puestos 1 cola**:
+    - Condicion EFC en Llegada: `NS <= N` (NO `NS=1`!)
+    - Condicion EFC en Salida: `NS >= N` (NO `NS>=1`!)
+11. **En N puestos N colas**:
+    - Condicion EFC en Llegada: `NS(x) = 1`
+    - Condicion EFC en Salida: `NS(i) >= 1`
+12. **En Tiempo Comprometido**: NO olvidar `TC = 0`
+    en C.I. (o `TC(i) = 0`), y NO poner `NS` como
+    variable de estado (el estado es `TC`!).

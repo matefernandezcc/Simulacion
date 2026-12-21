@@ -1,0 +1,91 @@
+# 07 - FDP (CRITERIO CATEDRA) + SCRIPTS CG50
+
+---
+
+## 1. CRITERIO DE CATEDRA: INVERSA vs RECHAZO
+
+- **Equiprobable** -> INVERSA: `f(x)=1/(b-a)`, `X=a+(b-a)*R`
+- **Lineal** -> INVERSA: completar cuadrados en `F(x)`
+- **Cuadratica `a(x-h)^2+k` con `k=0`** -> INVERSA:
+  sustitucion `u=x-h`, `F(x)` cubica (raiz cubica)
+- **Cuadratica `a(x-h)^2+k` con `k!=0`** -> RECHAZO:
+  hallar `M` y `e = 1/(M*(b-a))`
+- **Exponencial** -> INVERSA: `X = -ln(1-R) / L`
+- **Asintotica `g(x)/h(x)`** -> INVERSA (no acotada)
+- **Trigonometrica** -> INVERSA (ej. `cos(x)` -> `asin(R)`)
+- **Funcion Partida** -> RECHAZO (no biyectiva!)
+
+---
+
+## 2. DIAGRAMAS DE RUTINA PARA COPIAR EN HOJA
+
+### A) Rutina Metodo de la Inversa:
+1. Inicio rutina `X`
+2. Generar `R` (`U(0,1)`)
+3. `X = F^-1(R)` (poner la formula despejada)
+4. Retornar `X`
+
+### B) Rutina Metodo del Rechazo:
+1. Inicio rutina `X`
+2. `(a)` Generar `R1, R2`
+3. `x1 = a + (b - a) * R1`
+4. `y1 = M * R2`
+5. Rombo: `y1 <= f(x1)`?
+   - **NO:** volver a `(a)`
+   - **SI:** `X = x1` -> Retornar `X`
+
+### C) Rutina Rechazo para FUNCION PARTIDA:
+Igual que B hasta paso 4, luego rombo de tramo:
+- `x1 <= c`? (punto de corte entre tramos)
+  - **SI:** `fx1 = f1(x1)`
+  - **NO:** `fx1 = f2(x1)`
+- Rombo: `y1 <= fx1`? -> NO vuelve a `(a)`, SI `X = x1`.
+
+---
+
+## 3. TUS SCRIPTS KHICAS EN LA CASIO FX-CG50
+
+> Antes de correr: KhiCAS en **RADIANES**.
+> Si usaste letras antes: `purge(x,k,a,R)`.
+
+### `lin.py` (1.7 KB - Lineales y Uniformes):
+- `ord(150) = 2 * ord(250)`:
+  `slineal(150, 250, 2, 1)`
+- `f(35) = 3 * f(15)`:
+  `slineal(15, 35, 1, 3)`
+- Triangular `f(a)=0`:
+  `slineal(a, b, 0, 1)`
+- Uniforme en `[0, 10]`:
+  `slineal(0, 10)`
+- Lineal con punto `f(2)=0.2` en `[2,6]`:
+  `spunto(2, 6, 2, 1/5)`
+
+Salida: `fa_fb`, `MET`, `fx`, `Fx`, `CC` (cuadrado
+completado), `XR` (inversa), `CHK` (`[X(0),X(.5),X(1)]`).
+
+### `fdp.py` (4.5 KB - Cualquier f.d.p. con formula):
+- Cuadratica `k=0` -> Inversa cubica:
+  `sfdp((x-3)^2/k, 0, 6)`
+- Cuadratica `k!=0` SIN limites -> auto-raices + Rechazo:
+  `sfdp((4-(x-4)^2)/k)`
+- Asintotica / Racional con incognita `a`:
+  `sfdp(a/(9*x^2), 1, 10)`
+- Incognita en limite superior:
+  `sfdp(cos(x), 0, k)`
+- Exponencial en `[0, +inf)`:
+  `sfdp(k*exp(-2*x), 0, infinity)`
+
+Salida Inversa: `MET`, `DOM`, `K`, `fx`, `CC`/`CAN`,
+`Fx`, `XR`, `CHK`.
+Salida Rechazo: `MET`, `DOM`, `K`, `fx`, `CAN`,
+`xM=[xmax,M]`, `EF=[e,%]`, `x1`, `y1`.
+
+### `part.py` (2.7 KB - Partidas y Envolvente):
+- Funcion partida -> halla `k`, `M`, `EF`:
+  `spart([[k*x, 0, 2], [k*(4-x), 2, 4]])`
+- Eficiencia con cota `M` o envolvente `M(x)`:
+  `senv(f, a, b, Mx)`
+
+### `rng.py` (0.8 KB - Pseudoaleatorios):
+- Congruencial: `scong(x0, a, c, m, n)`
+- Cuadrados medios: `scmed(x0, n, d)`

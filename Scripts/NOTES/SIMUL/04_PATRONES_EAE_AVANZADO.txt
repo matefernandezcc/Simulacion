@@ -1,0 +1,138 @@
+# 04 - PATRONES EaE AVANZADOS (MODULOS)
+
+> Como enchufar cada variante sobre el diagrama EaE.
+
+---
+
+## 1. ARREPENTIMIENTO
+
+Se evalua en **LLEGADA** DESPUES de generar el proximo
+`TPLL = T + IA`, pero **ANTES de hacer `NS = NS + 1`**!
+(Ojo: el proximo cliente igual va a llegar, por eso
+`TPLL = T + IA` va ANTES del arrepentimiento!).
+
+### Rutina tipica (ej. tabla por rangos de `NS`):
+- Si `NS >= 10` -> `ARR = ARR + 1` -> **SE VA** (va a fin de vuelta)
+- Sino si `NS <= 3` -> **SE QUEDA** (sigue a `NS = NS + 1`)
+- Sino si `NS <= 6` (ej. 40% se va):
+  - Generar `r = Random()`
+  - Si `r <= 0.40` -> `ARR = ARR + 1` -> **SE VA**
+  - Sino -> **SE QUEDA**
+- Sino (7 a 9, ej. 70% se va):
+  - Generar `r = Random()`
+  - Si `r <= 0.70` -> `ARR = ARR + 1` -> **SE VA**
+  - Sino -> **SE QUEDA**
+
+### Cuidado con `NS` vs `NC`:
+- Leer bien si dice "en el sistema" (`NS`) o
+  "en la cola" (`NC = NS - puestos_ocupados`)!
+- Resultado: `PARR = (ARR * 100) / NT`
+  (aclarar si `NT` cuenta arribos totales `NT = NT + 1`
+  antes del arrepentimiento o solo atendidos).
+
+---
+
+## 2. COLAS CON PRIORIDADES
+
+Ejemplo clasico: 2 puestos (A y B) o 1 puesto con
+2 colas (Prioritaria `NSA`, Comun `NSB`).
+Caso de clase (2 puestos A y B, donde B ayuda a A
+si hay gente esperando en A):
+- **Estado:** `NSA, NSB` | **TEF:** `TPLL, TPSA, TPSB`
+- **TEI:**
+  - `LLEGADA`  | EFNC: `LLEGADA` | EFC: `SALIDA A` (`NSA=1`),
+                                        `SALIDA B` (`NSA=2 y NSB=0` o `NSB=1`)
+  - `SALIDA A` | EFNC: `---`     | EFC: `SALIDA A` (`NSA>=1`)
+  - `SALIDA B` | EFNC: `---`     | EFC: `SALIDA B` (`NSA>=2` o `NSB>=1`)
+
+### Regla general para 1 puesto con 2 colas (P1 > P2):
+- En **LLEGADA**: clasificar tipo (por `r`, ej. 30% P1 /
+  70% P2). Sumar `NS1` o `NS2`. Si `NS1 + NS2 == 1`,
+  atender al que llego (`TPS = T + TA`).
+- En **SALIDA**: restar al tipo que se estaba atendiendo.
+  Luego preguntar EN ORDEN DE PRIORIDAD:
+  1. `NS1 > 0`? -> atender uno de cola 1 (`TPS = T + TA1`).
+  2. Sino `NS2 > 0`? -> atender uno de cola 2 (`TPS = T + TA2`).
+  3. Sino -> `ITO = T`, `TPS = HV`.
+
+---
+
+## 3. MANTENIMIENTO / BOXES F1
+
+Ejemplo: 2 piezas A y B, mantenimiento preventivo
+cada `PM` dias, umbral `PORC` (o boxes F1 cada `CC`
+vueltas con margenes `M` y `N`).
+
+- **Control:** `PM, PORC` (o `CC, M, N`)
+- **Datos:** `VUA, VUB, CRA, CRB, CR2`
+- **TEF:** `TPMP` (preventivo), `TPRA` (rotura A), `TPRB` (rotura B).
+- **C.I.** ("comienza con mantenimiento preventivo"):
+  `T = 0`, `CTM = 500`, `TPMP = PM`,
+  generar `VUA`, `TPRA = VUA`, generar `VUB`, `TPRB = VUB`.
+- **Proximo evento:** menor entre `TPMP`, `TPRA`, `TPRB`:
+  - **Preventivo (`TPMP`):** `T = TPMP`, `CTM = CTM + 500`,
+    `TPMP = T + PM`, generar nuevas `VUA, VUB`,
+    `TPRA = T + VUA`, `TPRB = T + VUB`.
+  - **Rotura A (`TPRA`):** `T = TPRA`.
+    Chequear cuanto paso del plazo (`T - (TPMP - PM) > PORC * PM`,
+    o equivalentemente si falta `< (1 - PORC)*PM`):
+    - **SI (cambia ambas):** `CTM = CTM + CR2`,
+      `TPMP = T + PM`, nuevas `TPRA = T + VUA`, `TPRB = T + VUB`.
+    - **NO (cambia solo A):** `CTM = CTM + CRA`,
+      nueva `TPRA = T + VUA` (`TPMP` y `TPRB` NO cambian!).
+  - **Rotura B (`TPRB`):** simetrico a A.
+
+---
+
+## 4. TRANSPORTE (TRAMOS + BALSA/TUNEL + CICLICA)
+
+Ejemplo oficial (`Transporte.pdf`): camiones salen de A,
+en B se reparten ciclicamente `M` a Balsa y `N` a Tunel.
+Como en cada tramo no se pasan y `T` de viaje se conoce:
+**SE RESUELVE CON TIEMPO COMPROMETIDO!**
+
+- **Control:** `M, N` | **Estado:** `TCBa, TCTu`
+- **TEI:** `SALIDA de A | SALIDA de A | --- | ---`
+- **TEF:** `TPS` (UNICO evento!)
+- **Flujo principal:**
+  1. `T = TPS`, generar `ISA`, `TPS = T + ISA`
+  2. `TA = T`, generar `TAB`, `TB = TA + TAB`
+  3. **Distribucion ciclica (`DC`):**
+     - `Nc = Nc + 1`
+     - Si `Nc <= M`: `DC = balsa`
+     - Sino: `DC = tunel`, y si `Nc == M + N`: `Nc = 0`
+  4. **Subrutina Balsa (capacidad 1, vuelve vacia `TDC`):**
+     - `TC = TB + TBC`
+     - Si `TCBa <= TC`: `TD = TC + TCD` (no espera)
+     - Sino: `TD = TCBa + TCD` (espera a que vuelva balsa)
+     - `TCBa = TD + TDC` (vuelve a C!)
+     - `TG = TD + TDG`
+  5. **Subrutina Tunel (mano unica, no vuelve):**
+     - `TE = TB + TBE`
+     - Si `TCTu <= TE`: `TF = TE + TEF`
+     - Sino: `TF = TCTu + TEF`
+     - `TCTu = TF`
+     - `TG = TF + TFG`
+  6. `STR = STR + (TG - TA)`, `CAM = CAM + 1`
+  7. Final (`CAM == Total` o `T >= TF`): `PTR = STR / CAM`.
+
+---
+
+## 5. STOCK EN EaE (EJ. 15)
+
+Solo cuando `IA`, `DE` y `CAL` estan en la MISMA unidad
+chica (ej. minutos) y DT seria ineficiente.
+- **Estado:** `ST` | **Control:** `TP, SR`
+- **TEF:** `TPV` (venta), `FLL` (llegada pedido)
+- **TEI:**
+  - `VENTA` | EFNC: `VENTA` | EFC: `EM/LLEG PED` | `ST <= SR y FLL == HV`
+  - `LLEG PED` | `---` | `---` | `---`
+- **Clave del diagrama:**
+  - Rama `TPV < FLL` (VENTA):
+    1. `CAL = CAL + (TPV - T) * ST * c_alm` (AREA!)
+    2. `T = TPV`, `TPV = T + IA`, generar `CANT`
+    3. Descontar `ST` (o sumar `CVP` y `ST = 0`)
+    4. Si `ST <= SR` y `FLL == HV`: `FLL = T + DE`, `CEP = CEP + c_ped`
+  - Rama `FLL <= TPV` (LLEGADA PEDIDO):
+    1. `CAL = CAL + (FLL - T) * ST * c_alm` (AREA!)
+    2. `T = FLL`, `ST = ST + TP`, `FLL = HV`
